@@ -22,7 +22,7 @@ Conditions:
 
 Globals:
   Function:
-    Runtime: java17
+    Runtime: java17.al2023
     Architectures: [arm64]
     CodeUri: ../backend/aws/target/cloudarc-aws.jar
     MemorySize: 1024
