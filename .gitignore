@@ -1,0 +1,27 @@
+# Build output
+target/
+node_modules/
+dist/
+.aws-sam/
+*.class
+*.log
+dependency-reduced-pom.xml
+coverage/
+
+# Local runtime data: uploaded documents and extracted text live here
+/data/
+
+# Secrets and environment. Only the example is committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+samconfig.toml
+credentials*
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
