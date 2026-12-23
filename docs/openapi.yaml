@@ -1,0 +1,222 @@
+openapi: 3.0.3
+info:
+  title: CloudArc API
+  version: 1.0.0
+  description: >
+    Both operating modes serve the same contract. AWS mode requires the access token in the Authorization header.
+    Local mode ignores it.
+servers:
+  - url: http://localhost:8080
+    description: Local mode
+security:
+  - accessToken: []
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      responses:
+        '200': {description: Running, content: {application/json: {schema: {type: object, properties: {status: {type: string}, mode: {type: string, enum: [local, aws]}, version: {type: string}}}}}}
+  /api/config:
+    get:
+      summary: Mode, limits, services in use and document types
+      responses:
+        '200': {description: Configuration without any secrets}
+  /api/dashboard/stats:
+    get:
+      summary: Figures computed from stored records
+      parameters:
+        - {name: days, in: query, schema: {type: integer, minimum: 1, maximum: 90, default: 14}}
+      responses:
+        '200': {description: Statistics. Averages are null when nothing has completed}
+        '400': {$ref: '#/components/responses/Error'}
+  /api/documents/upload:
+    post:
+      summary: Create a record and get a link to upload the PDF to
+      description: Send the file with the returned method, URL and headers. Processing starts by itself.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename, contentType, sizeBytes, documentType]
+              properties:
+                filename: {type: string, example: invoice.pdf}
+                contentType: {type: string, enum: [application/pdf]}
+                sizeBytes: {type: integer, minimum: 1, maximum: 20971520}
+                documentType: {$ref: '#/components/schemas/DocumentType'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  document: {$ref: '#/components/schemas/Document'}
+                  upload: {$ref: '#/components/schemas/Ticket'}
+        '400': {$ref: '#/components/responses/Error'}
+  /api/documents:
+    get:
+      summary: Search, filter, sort and page
+      parameters:
+        - {name: search, in: query, description: Part of the file name or vendor, schema: {type: string}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/Status'}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/DocumentType'}}
+        - {name: sort, in: query, schema: {type: string, default: createdAt, enum: [createdAt, filename, type, status, processingMillis, confidence]}}
+        - {name: order, in: query, schema: {type: string, enum: [asc, desc], default: desc}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: pageSize, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: 'One page: items, page, pageSize, total and truncated'}
+        '400': {$ref: '#/components/responses/Error'}
+  /api/documents/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      summary: Full record
+      responses:
+        '200': {description: Record, content: {application/json: {schema: {$ref: '#/components/schemas/Document'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+    patch:
+      summary: Correct extracted values
+      description: Fields left out are unchanged. A null or empty value clears a field. lineItems replaces the whole list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: {type: integer, description: The version you read. A different stored version gives 409}
+                type: {$ref: '#/components/schemas/DocumentType'}
+                fields: {type: object, additionalProperties: {type: string, nullable: true}, example: {invoiceNumber: INV-7, dueDate: null}}
+                lineItems: {type: array, items: {$ref: '#/components/schemas/LineItem'}}
+      responses:
+        '200': {description: Updated record, content: {application/json: {schema: {$ref: '#/components/schemas/Document'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Delete the record, PDF and text
+      responses:
+        '204': {description: Deleted}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/documents/{id}/status:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      summary: Status and timeline, small enough to poll
+      responses:
+        '200': {description: 'id, status, terminal, attempt, error, timeline and processingMillis'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/documents/{id}/text:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      summary: Extracted text, up to 2 MB
+      responses:
+        '200': {description: text and truncated}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/documents/{id}/content-url:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      summary: Short-lived link to the original PDF
+      responses:
+        '200': {description: Link, content: {application/json: {schema: {$ref: '#/components/schemas/Ticket'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/documents/{id}/retry:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      summary: Process a failed document again
+      responses:
+        '202': {description: Queued as a new attempt}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/documents/{id}/export:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: format, in: query, schema: {type: string, enum: [json, csv], default: json}}
+    get:
+      summary: Download a completed document's data
+      responses:
+        '200': {description: File download, content: {application/json: {}, text/csv: {}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/local/samples:
+    post:
+      summary: Process the synthetic samples (local mode only)
+      responses:
+        '202': {description: Number of documents queued}
+components:
+  securitySchemes:
+    accessToken: {type: apiKey, in: header, name: Authorization}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Error:
+      description: Any failed request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: {type: string, example: VALIDATION_FAILED}
+                  message: {type: string}
+                  field: {type: string, nullable: true}
+                  requestId: {type: string}
+  schemas:
+    DocumentType: {type: string, enum: [INVOICE, RECEIPT, FINANCIAL, GENERAL]}
+    Status: {type: string, enum: [PENDING_UPLOAD, UPLOADED, QUEUED, PROCESSING, EXTRACTING, VALIDATING, COMPLETED, FAILED]}
+    Ticket:
+      type: object
+      properties:
+        method: {type: string}
+        url: {type: string, description: 'Absolute in AWS mode, relative in local mode'}
+        headers: {type: object, additionalProperties: {type: string}}
+        expiresAt: {type: string, format: date-time}
+    LineItem:
+      type: object
+      properties:
+        description: {type: string, nullable: true}
+        quantity: {type: string, nullable: true}
+        unitPrice: {type: string, nullable: true}
+        amount: {type: string, nullable: true}
+        confidence: {type: number, nullable: true}
+    Document:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        type: {$ref: '#/components/schemas/DocumentType'}
+        filename: {type: string}
+        sizeBytes: {type: integer}
+        pageCount: {type: integer, nullable: true}
+        status: {$ref: '#/components/schemas/Status'}
+        fields:
+          type: object
+          description: Only fields that were found or typed in. Keys are vendorName, customerName, invoiceNumber, invoiceDate, dueDate, subtotal, tax, totalAmount and currency.
+          additionalProperties:
+            type: object
+            properties:
+              value: {type: string}
+              confidence: {type: number, nullable: true, minimum: 0, maximum: 1}
+              source: {type: string, enum: [EXTRACTED, MANUAL]}
+        lineItems: {type: array, items: {$ref: '#/components/schemas/LineItem'}}
+        keyValues: {type: array, items: {type: object}}
+        warnings: {type: array, items: {type: object, properties: {code: {type: string}, field: {type: string, nullable: true}, message: {type: string}}}}
+        confidence: {type: number, nullable: true}
+        confidenceMethod: {type: string, enum: [RULE_SCORE, TEXTRACT], nullable: true}
+        engine: {type: string, nullable: true}
+        error: {type: object, nullable: true, properties: {code: {type: string}, message: {type: string}, retryable: {type: boolean}}}
+        timeline: {type: array, items: {type: object}}
+        attempt: {type: integer}
+        version: {type: integer}
+        demo: {type: boolean}
+        edited: {type: boolean}
+        hasText: {type: boolean}
+        processingMillis: {type: integer, nullable: true}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time, nullable: true}
+        finishedAt: {type: string, format: date-time, nullable: true}
