@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Colours follow a carbon-copy form pad: carbon-ink blue does the work, and each document type has the colour of
+ * one sheet in the pad (canary, pink, green, blue).
+ */
+:root {
+  --c-canvas: #f3f5f9;
+  --c-panel: #ffffff;
+  --c-sunken: #eaedf4;
+  --c-line: #d9deea;
+  --c-ink: #182036;
+  --c-soft: #55607a;
+  --c-carbon: #2f4fb0;
+  --c-carbon-strong: #243f92;
+  --c-carbon-wash: #e8edfb;
+  --c-on-carbon: #ffffff;
+  --c-good: #23713f;
+  --c-good-wash: #e3f3e8;
+  --c-warn: #8a5a00;
+  --c-warn-wash: #fdf1d2;
+  --c-bad: #b32d23;
+  --c-bad-mark: #c8372d;
+  --c-bad-wash: #fce9e7;
+  --sheet-invoice: #f2cf5b;
+  --sheet-receipt: #f0a3b5;
+  --sheet-financial: #92cba4;
+  --sheet-general: #a9bdf0;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --c-canvas: #10131c;
+  --c-panel: #171b26;
+  --c-sunken: #1f2433;
+  --c-line: #2d3447;
+  --c-ink: #e8ebf4;
+  --c-soft: #a0a9bf;
+  --c-carbon: #6f8ce8;
+  --c-carbon-strong: #93a9f0;
+  --c-carbon-wash: #212b49;
+  --c-on-carbon: #0d1224;
+  --c-good: #7cc994;
+  --c-good-wash: #19301f;
+  --c-warn: #e8bd5a;
+  --c-warn-wash: #352a10;
+  --c-bad: #f0918a;
+  --c-bad-mark: #e0584c;
+  --c-bad-wash: #3a1c1b;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--c-canvas);
+  --color-panel: var(--c-panel);
+  --color-sunken: var(--c-sunken);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-soft: var(--c-soft);
+  --color-carbon: var(--c-carbon);
+  --color-carbon-strong: var(--c-carbon-strong);
+  --color-carbon-wash: var(--c-carbon-wash);
+  --color-on-carbon: var(--c-on-carbon);
+  --color-good: var(--c-good);
+  --color-good-wash: var(--c-good-wash);
+  --color-warn: var(--c-warn);
+  --color-warn-wash: var(--c-warn-wash);
+  --color-bad: var(--c-bad);
+  --color-bad-mark: var(--c-bad-mark);
+  --color-bad-wash: var(--c-bad-wash);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans text-sm antialiased;
+  }
+  button, select, label[for], summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--c-carbon);
+    outline-offset: 2px;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+@utility panel {
+  background: var(--c-panel);
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+}
+
+@utility field {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: var(--c-panel);
+  color: var(--c-ink);
+  &::placeholder {
+    color: var(--c-soft);
+  }
+  &:hover {
+    border-color: var(--c-soft);
+  }
+}
+
+@utility skeleton {
+  background: var(--c-sunken);
+  border-radius: 6px;
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
