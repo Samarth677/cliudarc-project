@@ -1,0 +1,162 @@
+[ {
+  "file" : "invoice-office-supplies.pdf",
+  "type" : "INVOICE",
+  "fields" : {
+    "vendorName" : "Halden Office Supply LLC",
+    "customerName" : "Marlowe Dental Group",
+    "invoiceNumber" : "HOS-20418",
+    "invoiceDate" : "2026-03-14",
+    "dueDate" : "2026-04-13",
+    "subtotal" : "1634.90",
+    "tax" : "134.88",
+    "totalAmount" : "1769.78",
+    "currency" : "USD"
+  },
+  "lineItems" : [ [ "Ergonomic desk chair", "876.00" ], [ "Monitor arm, dual", "338.00" ], [ "A4 paper, 80 gsm, box of 5 reams", "335.40" ], [ "Whiteboard markers, assorted, pack of 12", "85.50" ] ]
+}, {
+  "file" : "invoice-design-studio.pdf",
+  "type" : "INVOICE",
+  "fields" : {
+    "vendorName" : "Lumen & Pike Studio Ltd",
+    "customerName" : "Orchard Tea Company",
+    "invoiceNumber" : "LP-0093",
+    "invoiceDate" : "2026-03-01",
+    "dueDate" : "2026-03-31",
+    "subtotal" : "4937.50",
+    "tax" : "987.50",
+    "totalAmount" : "5925.00",
+    "currency" : "GBP"
+  },
+  "lineItems" : [ [ "Brand identity workshop", "1900.00" ], [ "Packaging concepts, three routes", "2400.00" ], [ "Artwork revisions", "637.50" ] ]
+}, {
+  "file" : "invoice-german-tools.pdf",
+  "type" : "INVOICE",
+  "fields" : {
+    "vendorName" : "Brückner Werkzeuge GmbH",
+    "customerName" : "Alder Precision B.V.",
+    "invoiceNumber" : "2026/0417",
+    "invoiceDate" : "2026-05-07",
+    "dueDate" : "2026-06-06",
+    "subtotal" : "2818.70",
+    "tax" : "535.55",
+    "totalAmount" : "3354.25",
+    "currency" : "EUR"
+  },
+  "lineItems" : [ [ "Drehmomentschlüssel 40-200 Nm", "389.70" ], [ "Hartmetallbohrer-Satz, 25-teilig", "1240.00" ], [ "Werkstattwagen, 7 Schubladen", "1189.00" ] ]
+}, {
+  "file" : "invoice-logistics-gst.pdf",
+  "type" : "INVOICE",
+  "fields" : {
+    "vendorName" : "Saffron Route Logistics Pvt Ltd",
+    "customerName" : "Kestrel Ceramics Exports",
+    "invoiceNumber" : "SRL/26-27/1182",
+    "invoiceDate" : "2026-06-18",
+    "dueDate" : "2026-07-03",
+    "subtotal" : "132270.00",
+    "tax" : "23808.60",
+    "totalAmount" : "156078.60",
+    "currency" : "INR"
+  },
+  "lineItems" : [ [ "Container haulage, Mundra to Indore", "115500.00" ], [ "Warehousing, per pallet week", "13020.00" ], [ "Documentation handling", "3750.00" ] ]
+}, {
+  "file" : "invoice-multipage-parts.pdf",
+  "type" : "INVOICE",
+  "fields" : {
+    "vendorName" : "Ironbark Industrial Parts Inc.",
+    "customerName" : "Pinecrest Packaging Co.",
+    "invoiceNumber" : "IB-771204",
+    "invoiceDate" : "2026-08-21",
+    "dueDate" : "2026-09-20",
+    "subtotal" : "36819.19",
+    "tax" : "2393.25",
+    "totalAmount" : "39212.44",
+    "currency" : "USD"
+  },
+  "lineItems" : [ [ "Hex bolt M8 x 40, zinc, lot 101", "6.00" ], [ "Bearing 6204-2RS, lot 102", "147.33" ], [ "Conveyor belt splice kit, lot 103", "475.84" ], [ "Cable gland PG21, lot 104", "168.44" ], [ "Proximity sensor, 12 mm, lot 105", "610.28" ], [ "Hydraulic hose, 1/2 in, lot 106", "1239.30" ], [ "Safety relay module, lot 107", "487.32" ], [ "Linear rail, 600 mm, lot 108", "59.67" ], [ "Hex bolt M8 x 40, zinc, lot 109", "359.20" ], [ "Bearing 6204-2RS, lot 110", "242.64" ], [ "Conveyor belt splice kit, lot 111", "655.50" ], [ "Cable gland PG21, lot 112", "168.21" ], [ "Proximity sensor, 12 mm, lot 113", "694.40" ], [ "Hydraulic hose, 1/2 in, lot 114", "1407.77" ], [ "Safety relay module, lot 115", "25.90" ], [ "Linear rail, 600 mm, lot 116", "222.60" ], [ "Hex bolt M8 x 40, zinc, lot 117", "606.48" ], [ "Bearing 6204-2RS, lot 118", "310.03" ], [ "Conveyor belt splice kit, lot 119", "807.24" ], [ "Cable gland PG21, lot 120", "140.06" ], [ "Proximity sensor, 12 mm, lot 121", "750.60" ], [ "Hydraulic hose, 1/2 in, lot 122", "108.32" ], [ "Safety relay module, lot 123", "76.56" ], [ "Linear rail, 600 mm, lot 124", "357.61" ], [ "Hex bolt M8 x 40, zinc, lot 125", "825.84" ], [ "Bearing 6204-2RS, lot 126", "349.50" ], [ "Conveyor belt splice kit, lot 127", "931.06" ], [ "Cable gland PG21, lot 128", "1699.80" ], [ "Proximity sensor, 12 mm, lot 129", "58.88" ], [ "Hydraulic hose, 1/2 in, lot 130", "310.95" ], [ "Safety relay module, lot 131", "99.30" ], [ "Linear rail, 600 mm, lot 132", "464.70" ], [ "Hex bolt M8 x 40, zinc, lot 133", "1017.28" ], [ "Bearing 6204-2RS, lot 134", "361.05" ], [ "Conveyor belt splice kit, lot 135", "1026.96" ], [ "Cable gland PG21, lot 136", "170.05" ], [ "Proximity sensor, 12 mm, lot 137", "149.24" ], [ "Hydraulic hose, 1/2 in, lot 138", "485.66" ], [ "Safety relay module, lot 139", "94.12" ], [ "Linear rail, 600 mm, lot 140", "543.87" ], [ "Hex bolt M8 x 40, zinc, lot 141", "1180.80" ], [ "Bearing 6204-2RS, lot 142", "344.68" ], [ "Conveyor belt splice kit, lot 143", "104.94" ], [ "Cable gland PG21, lot 144", "412.38" ], [ "Proximity sensor, 12 mm, lot 145", "211.68" ], [ "Hydraulic hose, 1/2 in, lot 146", "632.45" ], [ "Safety relay module, lot 147", "1220.40" ], [ "Linear rail, 600 mm, lot 148", "595.12" ], [ "Hex bolt M8 x 40, zinc, lot 149", "1316.40" ], [ "Bearing 6204-2RS, lot 150", "30.39" ], [ "Conveyor belt splice kit, lot 151", "235.00" ], [ "Cable gland PG21, lot 152", "626.79" ], [ "Proximity sensor, 12 mm, lot 153", "246.20" ], [ "Hydraulic hose, 1/2 in, lot 154", "751.32" ], [ "Safety relay module, lot 155", "1443.62" ], [ "Linear rail, 600 mm, lot 156", "618.45" ], [ "Hex bolt M8 x 40, zinc, lot 157", "164.08" ], [ "Bearing 6204-2RS, lot 158", "48.18" ], [ "Conveyor belt splice kit, lot 159", "337.14" ], [ "Cable gland PG21, lot 160", "813.28" ], [ "Proximity sensor, 12 mm, lot 161", "252.80" ], [ "Hydraulic hose, 1/2 in, lot 162", "842.27" ], [ "Safety relay module, lot 163", "1618.92" ], [ "Linear rail, 600 mm, lot 164", "73.86" ], [ "Hex bolt M8 x 40, zinc, lot 165", "333.84" ], [ "Bearing 6204-2RS, lot 166", "761.00" ], [ "Conveyor belt splice kit, lot 167", "411.36" ], [ "Cable gland PG21, lot 168", "971.85" ], [ "Proximity sensor, 12 mm, lot 169", "231.48" ], [ "Hydraulic hose, 1/2 in, lot 170", "905.30" ], [ "Safety relay module, lot 171", "236.30" ], [ "Linear rail, 600 mm, lot 172", "131.35" ] ]
+}, {
+  "file" : "invoice-missing-fields.pdf",
+  "type" : "INVOICE",
+  "fields" : {
+    "vendorName" : "Tomasz Wren Gardening",
+    "customerName" : null,
+    "invoiceNumber" : null,
+    "invoiceDate" : "2026-04-09",
+    "dueDate" : null,
+    "subtotal" : null,
+    "tax" : null,
+    "totalAmount" : "250.00",
+    "currency" : "GBP"
+  },
+  "lineItems" : [ [ "Garden clearance, half day", "180.00" ], [ "Green waste disposal", "70.00" ] ]
+}, {
+  "file" : "invoice-discounted-saas.pdf",
+  "type" : "INVOICE",
+  "fields" : {
+    "vendorName" : "Quillwork Software, Inc.",
+    "customerName" : "Harrow Street Books",
+    "invoiceNumber" : "QW-5531",
+    "invoiceDate" : "2026-05-06",
+    "dueDate" : "2026-06-05",
+    "subtotal" : "5550.00",
+    "tax" : "354.90",
+    "totalAmount" : "5424.90",
+    "currency" : "USD"
+  },
+  "lineItems" : [ [ "Annual platform subscription", "4800.00" ], [ "Onboarding package", "750.00" ] ]
+}, {
+  "file" : "receipt-cafe.pdf",
+  "type" : "RECEIPT",
+  "fields" : {
+    "vendorName" : "Copper Kettle Cafe",
+    "customerName" : null,
+    "invoiceNumber" : "88214",
+    "invoiceDate" : "2026-10-02",
+    "dueDate" : null,
+    "subtotal" : "16.00",
+    "tax" : "1.64",
+    "totalAmount" : "17.64",
+    "currency" : "USD"
+  },
+  "lineItems" : [ [ "Flat white", "9.00" ], [ "Almond croissant", "4.25" ], [ "Sparkling water", "2.75" ] ]
+}, {
+  "file" : "receipt-hardware.pdf",
+  "type" : "RECEIPT",
+  "fields" : {
+    "vendorName" : "Birchwood Hardware Ltd",
+    "customerName" : null,
+    "invoiceNumber" : "0045-7719",
+    "invoiceDate" : "2026-11-14",
+    "dueDate" : null,
+    "subtotal" : "131.44",
+    "tax" : "17.09",
+    "totalAmount" : "148.53",
+    "currency" : "CAD"
+  },
+  "lineItems" : [ [ "Cordless drill 18V", "89.99" ], [ "Wood screws 4x40", "19.47" ], [ "Sandpaper 120 grit", "9.98" ], [ "Safety glasses", "12.00" ] ]
+}, {
+  "file" : "receipt-parking.pdf",
+  "type" : "RECEIPT",
+  "fields" : {
+    "vendorName" : "Quayside Parking",
+    "customerName" : null,
+    "invoiceNumber" : null,
+    "invoiceDate" : "2026-09-22",
+    "dueDate" : null,
+    "subtotal" : null,
+    "tax" : null,
+    "totalAmount" : "9.75",
+    "currency" : "EUR"
+  },
+  "lineItems" : [ ]
+}, {
+  "file" : "financial-account-summary.pdf",
+  "type" : "FINANCIAL",
+  "keyValueCount" : 7
+}, {
+  "file" : "general-travel-policy.pdf",
+  "type" : "GENERAL"
+}, {
+  "file" : "scanned-invoice-no-text.pdf",
+  "type" : "INVOICE",
+  "expectedError" : "NO_TEXT_LAYER"
+} ]
