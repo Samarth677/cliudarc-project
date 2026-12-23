@@ -77,7 +77,7 @@ describe('documents table', () => {
 
   it('asks before deleting', async () => {
     vi.spyOn(api, 'list').mockResolvedValue({ items: [summary()], page: 1, pageSize: 10, total: 1, truncated: false });
-    const remove = vi.spyOn(api, 'remove').mockResolvedValue();
+    const remove = vi.spyOn(api, 'remove').mockResolvedValue(undefined);
     show(<Documents />);
     await userEvent.click((await screen.findAllByRole('button', { name: 'Delete a.pdf' }))[0]!);
     expect(remove).not.toHaveBeenCalled();

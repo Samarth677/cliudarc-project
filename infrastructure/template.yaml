@@ -1,0 +1,408 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: CloudArc - serverless document processing with S3, Step Functions, Textract and DynamoDB
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: http://localhost:5173
+    AllowedPattern: ^https?://[^*/]+$
+    Description: The one browser origin that may call the API and the bucket. Wildcards are refused.
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Optional address for CloudWatch alarm notifications.
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90]
+
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+
+Globals:
+  Function:
+    Runtime: java17
+    Architectures: [arm64]
+    CodeUri: ../backend/aws/target/cloudarc-aws.jar
+    MemorySize: 1024
+    Timeout: 30
+    Tracing: Active
+    LoggingConfig:
+      LogGroup: !Ref LogGroup
+    Environment:
+      Variables:
+        # Skips the slower JIT tier. Short-lived functions rarely run long enough to benefit from it.
+        JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
+
+Resources:
+  # --- Storage ---------------------------------------------------------------------------------------------
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      NotificationConfiguration:
+        EventBridgeConfiguration: {EventBridgeEnabled: true}
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedMethods: [PUT, GET]
+            AllowedHeaders: [content-type]
+            MaxAge: 3000
+      LifecycleConfiguration:
+        Rules:
+          - Id: RemoveIntermediateResults
+            Status: Enabled
+            Prefix: extractions/
+            ExpirationInDays: 7
+          - Id: RemoveBrokenUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+
+  DocumentsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocumentsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTls
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource: [!GetAtt DocumentsBucket.Arn, !Sub '${DocumentsBucket.Arn}/*']
+            Condition: {Bool: {'aws:SecureTransport': 'false'}}
+
+  DocumentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification: {SSEEnabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}
+      AttributeDefinitions:
+        - {AttributeName: id, AttributeType: S}
+        - {AttributeName: listKey, AttributeType: S}
+        - {AttributeName: status, AttributeType: S}
+        - {AttributeName: createdMs, AttributeType: N}
+      KeySchema:
+        - {AttributeName: id, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: byCreated
+          KeySchema:
+            - {AttributeName: listKey, KeyType: HASH}
+            - {AttributeName: createdMs, KeyType: RANGE}
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [filename, type, status, sizeBytes, pageCount, confidence, processingMillis, vendorName,
+              errorMessage, warningCount, demo, edited, createdAt, updatedAt]
+        - IndexName: byStatus
+          KeySchema:
+            - {AttributeName: status, KeyType: HASH}
+            - {AttributeName: createdMs, KeyType: RANGE}
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [filename, type, sizeBytes, pageCount, confidence, processingMillis, vendorName,
+              errorMessage, warningCount, demo, edited, createdAt, updatedAt]
+
+  # --- API -------------------------------------------------------------------------------------------------
+  AccessToken:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: Shared token that callers of the CloudArc API must send
+      GenerateSecretString: {PasswordLength: 48, ExcludePunctuation: true}
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST, PATCH, DELETE]
+        AllowHeaders: [authorization, content-type]
+        ExposeHeaders: [content-disposition]
+        MaxAge: 3000
+      Auth:
+        DefaultAuthorizer: TokenAuthorizer
+        Authorizers:
+          TokenAuthorizer:
+            FunctionArn: !GetAtt AuthorizerFunction.Arn
+            AuthorizerPayloadFormatVersion: '2.0'
+            EnableSimpleResponses: true
+            EnableFunctionDefaultPermissions: true
+            Identity:
+              Headers: [Authorization]
+              ReauthorizeEvery: 300
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      AccessLogSettings:
+        DestinationArn: !GetAtt LogGroup.Arn
+        Format: '{"requestId":"$context.requestId","method":"$context.httpMethod","path":"$context.path","status":"$context.status","latencyMs":"$context.responseLatency"}'
+
+  AuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.cloudarc.aws.AuthorizerHandler
+      Timeout: 10
+      Environment:
+        Variables:
+          ACCESS_TOKEN_SECRET_ARN: !Ref AccessToken
+      Policies:
+        - Statement:
+            - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref AccessToken}
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.cloudarc.aws.ApiHandler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DocumentsTable
+          BUCKET_NAME: !Ref DocumentsBucket
+          STATE_MACHINE_ARN: !Ref ProcessingStateMachine
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem]
+              Resource: !GetAtt DocumentsTable.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub '${DocumentsTable.Arn}/index/*'
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+              Resource: !Sub '${DocumentsBucket.Arn}/uploads/*'
+            - Effect: Allow
+              Action: [s3:GetObject, s3:DeleteObject]
+              Resource: !Sub '${DocumentsBucket.Arn}/text/*'
+            - {Effect: Allow, Action: states:StartExecution, Resource: !Ref ProcessingStateMachine}
+      Events:
+        Get: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: '/api/{proxy+}', Method: GET}}
+        Post: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: '/api/{proxy+}', Method: POST}}
+        Patch: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: '/api/{proxy+}', Method: PATCH}}
+        Delete: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: '/api/{proxy+}', Method: DELETE}}
+
+  # --- Ingestion -------------------------------------------------------------------------------------------
+  IngestDeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.cloudarc.aws.IngestHandler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DocumentsTable
+          BUCKET_NAME: !Ref DocumentsBucket
+          STATE_MACHINE_ARN: !Ref ProcessingStateMachine
+      # Covers events that reached Lambda and kept failing. The rule below covers events that never got there.
+      DeadLetterQueue: {Type: SQS, TargetArn: !GetAtt IngestDeadLetters.Arn}
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt DocumentsTable.Arn
+            - {Effect: Allow, Action: s3:GetObject, Resource: !Sub '${DocumentsBucket.Arn}/uploads/*'}
+            # Without ListBucket, S3 answers 403 instead of 404 for a missing object.
+            - {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt DocumentsBucket.Arn}
+            - {Effect: Allow, Action: states:StartExecution, Resource: !Ref ProcessingStateMachine}
+      Events:
+        ObjectCreated:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source: [aws.s3]
+              detail-type: [Object Created]
+              detail:
+                bucket: {name: [!Ref DocumentsBucket]}
+                object: {key: [{prefix: uploads/}]}
+            RetryPolicy: {MaximumRetryAttempts: 10, MaximumEventAgeInSeconds: 3600}
+            DeadLetterConfig: {Arn: !GetAtt IngestDeadLetters.Arn}
+
+  IngestDeadLettersPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref IngestDeadLetters]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: events.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt IngestDeadLetters.Arn
+            Condition: {StringEquals: {'aws:SourceAccount': !Ref AWS::AccountId}}
+
+  # --- Processing workflow ---------------------------------------------------------------------------------
+  ProcessingStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine.asl.json
+      DefinitionSubstitutions:
+        WorkflowFunctionArn: !GetAtt WorkflowFunction.Arn
+      Tracing: {Enabled: true}
+      Logging:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations:
+          - CloudWatchLogsLogGroup: {LogGroupArn: !GetAtt LogGroup.Arn}
+      Policies:
+        - Statement:
+            - {Effect: Allow, Action: lambda:InvokeFunction, Resource: !GetAtt WorkflowFunction.Arn}
+            # The log delivery and X-Ray actions do not support resource-level permissions.
+            - Effect: Allow
+              Action: [logs:CreateLogDelivery, logs:GetLogDelivery, logs:UpdateLogDelivery, logs:DeleteLogDelivery,
+                logs:ListLogDeliveries, logs:PutResourcePolicy, logs:DescribeResourcePolicies, logs:DescribeLogGroups,
+                xray:PutTraceSegments, xray:PutTelemetryRecords]
+              Resource: '*'
+
+  WorkflowFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.cloudarc.aws.WorkflowHandler
+      Timeout: 120
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DocumentsTable
+          BUCKET_NAME: !Ref DocumentsBucket
+          TEXTRACT_TOPIC_ARN: !Ref TextractTopic
+          TEXTRACT_ROLE_ARN: !GetAtt TextractNotifyRole.Arn
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt DocumentsTable.Arn
+            - {Effect: Allow, Action: s3:GetObject, Resource: !Sub '${DocumentsBucket.Arn}/uploads/*'}
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${DocumentsBucket.Arn}/extractions/*'
+            - {Effect: Allow, Action: s3:PutObject, Resource: !Sub '${DocumentsBucket.Arn}/text/*'}
+            # Textract does not support resource-level permissions for these actions.
+            - Effect: Allow
+              Action: [textract:StartExpenseAnalysis, textract:GetExpenseAnalysis, textract:StartDocumentAnalysis,
+                textract:GetDocumentAnalysis, textract:StartDocumentTextDetection, textract:GetDocumentTextDetection]
+              Resource: '*'
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt TextractNotifyRole.Arn
+              Condition: {StringEquals: {'iam:PassedToService': textract.amazonaws.com}}
+
+  TextractTopic:
+    Type: AWS::SNS::Topic
+
+  TextractNotifyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: textract.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition: {StringEquals: {'aws:SourceAccount': !Ref AWS::AccountId}}
+      Policies:
+        - PolicyName: PublishCompletion
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: sns:Publish, Resource: !Ref TextractTopic}
+
+  TextractCallbackFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.cloudarc.aws.TextractCallbackHandler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DocumentsTable
+      Policies:
+        - Statement:
+            - {Effect: Allow, Action: dynamodb:GetItem, Resource: !GetAtt DocumentsTable.Arn}
+            - Effect: Allow
+              Action: [states:SendTaskSuccess, states:SendTaskFailure]
+              Resource: !Ref ProcessingStateMachine
+      Events:
+        JobFinished: {Type: SNS, Properties: {Topic: !Ref TextractTopic}}
+
+  # --- Monitoring ------------------------------------------------------------------------------------------
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: !Sub '/aws/vendedlogs/${AWS::StackName}'
+      RetentionInDays: !Ref LogRetentionDays
+
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlarmEmail
+    Properties:
+      Subscription: [{Protocol: email, Endpoint: !Ref AlarmEmail}]
+
+  FailedExecutionsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Several documents failed to process within 15 minutes
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions: [{Name: StateMachineArn, Value: !Ref ProcessingStateMachine}]
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+
+  LostEventsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: An upload event could not be processed and is waiting in the dead-letter queue
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt IngestDeadLetters.QueueName}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+
+  ApiErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The API returned several server errors within 5 minutes
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions: [{Name: ApiId, Value: !Ref HttpApi}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+
+Outputs:
+  ApiUrl:
+    Description: Set this as VITE_API_BASE_URL for the web app
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  BucketName:
+    Description: Empty this bucket before deleting the stack
+    Value: !Ref DocumentsBucket
+  AccessTokenSecretArn:
+    Description: Read the access token from this secret
+    Value: !Ref AccessToken
+  StateMachineArn:
+    Value: !Ref ProcessingStateMachine

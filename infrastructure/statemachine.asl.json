@@ -1,0 +1,102 @@
+{
+  "Comment": "CloudArc document processing. No Lambda runs while Textract works: StartTextract waits on a task token.",
+  "StartAt": "Begin",
+  "States": {
+    "Begin": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "stage": "BEGIN", "documentId.$": "$.documentId", "attempt.$": "$.attempt" }
+      },
+      "ResultPath": null,
+      "Retry": [
+        {
+          "ErrorEquals": ["com.cloudarc.core.error.RetryableProcessingException", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2, "MaxAttempts": 5, "BackoffRate": 2, "MaxDelaySeconds": 60, "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["com.cloudarc.core.error.StaleWorkException"], "ResultPath": "$.failure", "Next": "Superseded" },
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordFailure" }
+      ],
+      "Next": "StartTextract"
+    },
+    "StartTextract": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "stage": "START", "documentId.$": "$.documentId", "attempt.$": "$.attempt", "taskToken.$": "$$.Task.Token" }
+      },
+      "TimeoutSeconds": 1800,
+      "ResultPath": "$.job",
+      "Retry": [
+        {
+          "ErrorEquals": ["com.cloudarc.core.error.RetryableProcessingException", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 5, "MaxAttempts": 6, "BackoffRate": 2, "MaxDelaySeconds": 120, "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["com.cloudarc.core.error.StaleWorkException"], "ResultPath": "$.failure", "Next": "Superseded" },
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordFailure" }
+      ],
+      "Next": "CollectResults"
+    },
+    "CollectResults": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "stage": "COLLECT", "documentId.$": "$.documentId", "attempt.$": "$.attempt", "jobId.$": "$.job.jobId" }
+      },
+      "ResultPath": null,
+      "Retry": [
+        {
+          "ErrorEquals": ["com.cloudarc.core.error.RetryableProcessingException", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 5, "MaxAttempts": 6, "BackoffRate": 2, "MaxDelaySeconds": 120, "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["com.cloudarc.core.error.StaleWorkException"], "ResultPath": "$.failure", "Next": "Superseded" },
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordFailure" }
+      ],
+      "Next": "ValidateAndSave"
+    },
+    "ValidateAndSave": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "stage": "FINISH", "documentId.$": "$.documentId", "attempt.$": "$.attempt" }
+      },
+      "ResultPath": null,
+      "Retry": [
+        {
+          "ErrorEquals": ["com.cloudarc.core.error.RetryableProcessingException", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2, "MaxAttempts": 5, "BackoffRate": 2, "MaxDelaySeconds": 60, "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["com.cloudarc.core.error.StaleWorkException"], "ResultPath": "$.failure", "Next": "Superseded" },
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordFailure" }
+      ],
+      "End": true
+    },
+    "RecordFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "stage": "FAIL", "documentId.$": "$.documentId", "attempt.$": "$.attempt", "error.$": "$.failure.Error" }
+      },
+      "ResultPath": null,
+      "Retry": [
+        { "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 6, "BackoffRate": 2, "JitterStrategy": "FULL" }
+      ],
+      "Next": "ProcessingFailed"
+    },
+    "ProcessingFailed": { "Type": "Fail", "Error": "ProcessingFailed", "Cause": "The reason is stored on the document record." },
+    "Superseded": { "Type": "Succeed", "Comment": "The document was deleted or retried, so this attempt has nothing left to do." }
+  }
+}

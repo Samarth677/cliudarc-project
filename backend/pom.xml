@@ -19,6 +19,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jackson.version>2.17.2</jackson.version>
     <pdfbox.version>2.0.32</pdfbox.version>
+    <!-- From 2.30 on, presigned uploads carry checksum headers that browsers do not send. Test uploads before upgrading. -->
     <awssdk.version>2.28.0</awssdk.version>
     <junit.version>5.10.3</junit.version>
     <mockito.version>5.12.0</mockito.version>
