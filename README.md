@@ -172,9 +172,8 @@ Then paste the access token on the Settings page. `./scripts/destroy-aws.sh` rem
 |---|---|
 | Local mode, end to end in a browser | Verified |
 | Core, local and frontend tests | Passing on JDK 17 and Node.js 22 |
-| AWS handlers | Tests pass against stand-in SDK classes generated from AWS's service models. The upload, processing, edit and delete flow was also run against emulated S3, DynamoDB, Step Functions and Secrets Manager with canned Textract replies |
-| Maven build of `core` and `local` | All 103 tests pass and the packaged app runs, using the slightly older library and plugin versions that Ubuntu ships. **The exact versions in `pom.xml` have not been downloaded and built yet**, because the development environment could not reach Maven Central |
-| Maven build of `aws`, and the CI workflow | **Not run yet**, for the same reason. The first push to GitHub will run both |
+| Maven build and CI | All three jobs pass on GitHub Actions, using the exact versions in `pom.xml` |
+| AWS handlers | Compile and pass their tests against the real AWS SDK. The upload, processing, edit and delete flow was also run against emulated S3, DynamoDB, Step Functions and Secrets Manager with canned Textract replies |
 | SAM template | Passes `cfn-lint` and `sam validate --lint` |
 | Deployment to a real AWS account | **Not done.** Real Textract, IAM permissions and the live state machine are untested |
 
